@@ -1,0 +1,8 @@
+{
+  "name": "heroine-artist",
+  "private": true,
+  "description": "Codex CLI for the heroine artist container; Dependabot bumps it here",
+  "dependencies": {
+    "@openai/codex": "0.171.0"
+  }
+}

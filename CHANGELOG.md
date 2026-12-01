@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-01
+- Codex CLI version of heroine-artist moved from `ARG CODEX_VERSION` to `infra/heroine-artist/package.json` + `package-lock.json`, so Dependabot (npm, weekly) proposes new Codex versions. Since Dependabot PRs auto-merge after CI, CI gained a `heroine-artist-image` job: it builds the image, runs `codex --version`, checks that `codex exec` still accepts every flag `worker.py` passes and that npm is absent; merge and deploy wait for it.
 - heroine-artist image: npm, npx and corepack are removed after Codex is installed. The 10 remaining HIGH findings were all in npm's own bundled packages (pacote, sigstore, brace-expansion, ip-address, picomatch) from the `node:22-slim` base, not in Codex; the worker never calls npm, so a rebuild could not fix them but removal does (Trivy: 0 findings, `codex --version` OK).
 - The heroine-artist container now has the `infra-vps.fix` labels, so the server's security report offers a "🔧 Исправить" button for it too (it runs this repo's deploy workflow, as for `app`). Its Dockerfile now takes `SECURITY_REFRESH`, which the deploy passes as a fresh timestamp: before, `apt-get upgrade` came from the build cache, so a rebuild did not pick up new Debian fixes (6 of its 15 findings close that way; the other 9 are in the Codex CLI npm packages and need a `CODEX_VERSION` bump).
 

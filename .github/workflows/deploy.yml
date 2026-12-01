@@ -45,10 +45,31 @@ jobs:
           python -m pip install pip-audit
           python -m pip_audit --progress-spinner off
 
+  # The heroine-artist image builds and its Codex accepts every flag worker.py
+  # passes, so a Dependabot bump of Codex that breaks the artist is not merged.
+  heroine-artist-image:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build and check the image
+        run: |
+          docker build -t heroine-artist-ci infra/heroine-artist
+          docker run --rm heroine-artist-ci codex --version
+          help="$(docker run --rm heroine-artist-ci codex exec --help)"
+          for flag in --skip-git-repo-check --ephemeral --dangerously-bypass-approvals-and-sandbox \
+                      --enable --cd --image --output-last-message; do
+            grep -q -- "$flag" <<<"$help" || { echo "codex exec has no $flag"; exit 1; }
+          done
+          if docker run --rm heroine-artist-ci sh -c 'command -v npm'; then
+            echo "npm must not be in the image"; exit 1
+          fi
+
   # Dependabot PRs of any kind (security, patch, minor, major) are merged once
   # tests pass, then deployed. A broken update fails tests and stays open.
   dependabot-automerge:
-    needs: test
+    needs: [test, heroine-artist-image]
     if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
@@ -67,7 +88,7 @@ jobs:
           gh workflow run "${{ github.workflow }}" --ref main --repo "$GITHUB_REPOSITORY"
 
   deploy:
-    needs: test
+    needs: [test, heroine-artist-image]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     concurrency:

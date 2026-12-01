@@ -10,6 +10,12 @@ updates:
     groups:
       python-minor-patch:
         update-types: ["minor", "patch"]
+  # Codex CLI of the heroine-artist container (CI checks the image before merge)
+  - package-ecosystem: npm
+    directory: /infra/heroine-artist
+    target-branch: main
+    schedule:
+      interval: weekly
   - package-ecosystem: github-actions
     directory: /
     target-branch: main
