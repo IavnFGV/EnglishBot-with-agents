@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-01
+- The heroine-artist container now has the `infra-vps.fix` labels, so the server's security report offers a "🔧 Исправить" button for it too (it runs this repo's deploy workflow, as for `app`). Its Dockerfile now takes `SECURITY_REFRESH`, which the deploy passes as a fresh timestamp: before, `apt-get upgrade` came from the build cache, so a rebuild did not pick up new Debian fixes (6 of its 15 findings close that way; the other 9 are in the Codex CLI npm packages and need a `CODEX_VERSION` bump).
+
 ## 2026-11-26
 - Homework draft: the name field now reads "Homework name (the child sees it)" and a task's name field "Task name (optional)", since a name typed into the task field was mistaken for the homework's name and the list kept showing the default "Homework <date>".
 - Mini App bridge game: picking a letter no longer replays the whole scene. Every letter was saved to the server and the reply redrew the screen, so the planks, the heroine, and the picture animated in again after each tap; the redraw now happens only when the server's letters differ from the ones on screen.

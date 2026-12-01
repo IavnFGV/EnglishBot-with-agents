@@ -49,6 +49,12 @@ services:
   heroine-artist:
     build: infra/heroine-artist
     restart: unless-stopped
+    labels:
+      # infra-vps security report: "🔧 Исправить" button runs this repo's deploy workflow
+      # (rebuilds both images; SECURITY_REFRESH makes apt-get upgrade re-run)
+      infra-vps.fix: github-workflow
+      infra-vps.fix.repo: IavnFGV/EnglishBot-with-agents
+      infra-vps.fix.workflow: deploy.yml
     user: "1000:1000"
     volumes:
       - /srv/services/englishbot/heroine:/work
