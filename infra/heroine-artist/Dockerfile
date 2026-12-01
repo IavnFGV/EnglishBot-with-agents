@@ -12,7 +12,13 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends python3 ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g "@openai/codex@${CODEX_VERSION}" && npm cache clean --force
+# npm and corepack are needed only to install Codex; the worker never calls them.
+# Removing them drops npm's own dependencies (pacote, sigstore, ...) and their
+# security findings, which a rebuild cannot fix while npm comes from the base image.
+RUN npm install -g "@openai/codex@${CODEX_VERSION}" \
+    && npm cache clean --force \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+              /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /root/.npm
 
 COPY worker.py /opt/heroine-artist/worker.py
 

@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-01
+- heroine-artist image: npm, npx and corepack are removed after Codex is installed. The 10 remaining HIGH findings were all in npm's own bundled packages (pacote, sigstore, brace-expansion, ip-address, picomatch) from the `node:22-slim` base, not in Codex; the worker never calls npm, so a rebuild could not fix them but removal does (Trivy: 0 findings, `codex --version` OK).
 - The heroine-artist container now has the `infra-vps.fix` labels, so the server's security report offers a "🔧 Исправить" button for it too (it runs this repo's deploy workflow, as for `app`). Its Dockerfile now takes `SECURITY_REFRESH`, which the deploy passes as a fresh timestamp: before, `apt-get upgrade` came from the build cache, so a rebuild did not pick up new Debian fixes (6 of its 15 findings close that way; the other 9 are in the Codex CLI npm packages and need a `CODEX_VERSION` bump).
 
 ## 2026-11-26
