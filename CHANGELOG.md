@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-04
+- TTS voices switched from Piper to Kokoro v1.0 (fp16) in tts-service; the API is unchanged. Voice names and accents now come from the Kokoro id (`af_heart` -> "Hannah - Female, US", `bm_george` -> "George - Male, UK") instead of a fixed table of Piper voices; a saved Piper voice falls back to the service default. Default `ENGLISHBOT_TTS_TIMEOUT_SECONDS` is now 15, since Kokoro needs a few seconds per word on the 2-CPU VPS. Set a new `ENGLISHBOT_TTS_MODEL_KEY` (e.g. `kokoro-1.0-fp16`) so old clips are synthesized again.
+
 ## 2026-12-01
 - Codex CLI version of heroine-artist moved from `ARG CODEX_VERSION` to `infra/heroine-artist/package.json` + `package-lock.json`, so Dependabot (npm, weekly) proposes new Codex versions. Since Dependabot PRs auto-merge after CI, CI gained a `heroine-artist-image` job: it builds the image, runs `codex --version`, checks that `codex exec` still accepts every flag `worker.py` passes and that npm is absent; merge and deploy wait for it.
 - heroine-artist image: npm, npx and corepack are removed after Codex is installed. The 10 remaining HIGH findings were all in npm's own bundled packages (pacote, sigstore, brace-expansion, ip-address, picomatch) from the `node:22-slim` base, not in Codex; the worker never calls npm, so a rebuild could not fix them but removal does (Trivy: 0 findings, `codex --version` OK).

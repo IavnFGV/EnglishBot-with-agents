@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 from dotenv import load_dotenv
 
 
-DEFAULT_TTS_TIMEOUT_SECONDS = 5.0
+DEFAULT_TTS_TIMEOUT_SECONDS = 15.0
 DEFAULT_TTS_MODEL_KEY = "internal-tts"
 DEFAULT_ENV_PATH = Path(".env")
 DEFAULT_INFRA_RUNTIME_ENV_PATH = Path("/srv/services/englishbot/infra-runtime.env")

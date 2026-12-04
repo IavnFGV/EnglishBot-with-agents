@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import urllib.error
 import urllib.request
@@ -10,19 +11,32 @@ from .assets import create_learning_item_tts_variant, get_learning_item_tts_vari
 from .config import get_tts_base_url, get_tts_model_key, get_tts_timeout_seconds
 
 
-VOICE_DISPLAY_OVERRIDES: dict[str, tuple[str, str]] = {
-    "en_US_amy": ("Amy", "Female, US"),
-    "en_US_lessac": ("Emma", "Female, US"),
-    "en_US_ryan": ("Ryan", "Male, US"),
-    "en_GB_alba": ("Alice", "Female, UK"),
-    "en_GB_alan": ("Alan", "Male, UK"),
+# Kokoro voice ids look like "af_heart": accent (a = US, b = UK), gender (f/m), name.
+_KOKORO_VOICE_ID = re.compile(r"^([ab])([fm])_([a-z]+)$")
+_KOKORO_ACCENTS = {"a": "US", "b": "UK"}
+_KOKORO_GENDERS = {"f": "Female", "m": "Male"}
+# Friendlier names for Kokoro voices whose own names do not sound like a person.
+KOKORO_NAME_OVERRIDES: dict[str, str] = {
+    "af_heart": "Hannah",
+    "am_fenrir": "Finn",
+    "am_puck": "Pete",
 }
 
 
+def _voice_display_parts(voice_id: str) -> tuple[str, str] | None:
+    """(name, subtitle) for a Kokoro voice id, e.g. ("George", "Male, UK")."""
+    match = _KOKORO_VOICE_ID.match(str(voice_id))
+    if match is None:
+        return None
+    accent, gender, name = match.groups()
+    display = KOKORO_NAME_OVERRIDES.get(str(voice_id), name.capitalize())
+    return display, f"{_KOKORO_GENDERS[gender]}, {_KOKORO_ACCENTS[accent]}"
+
+
 def voice_display_name(voice_id: str) -> str:
-    """Short human name of a voice, e.g. "Ryan", for captions."""
-    override = VOICE_DISPLAY_OVERRIDES.get(str(voice_id))
-    return override[0] if override is not None else str(voice_id)
+    """Short human name of a voice, e.g. "Hannah", for captions."""
+    parts = _voice_display_parts(voice_id)
+    return parts[0] if parts is not None else str(voice_id)
 
 
 class TTSClientError(Exception):
@@ -48,18 +62,16 @@ class TTSVoice:
 
     @property
     def display_name(self) -> str:
-        override = VOICE_DISPLAY_OVERRIDES.get(self.voice_id)
-        if override is not None:
-            return override[0]
+        parts = _voice_display_parts(self.voice_id)
+        if parts is not None:
+            return parts[0]
         normalized = self.label.strip()
         return normalized or self.voice_id
 
     @property
     def subtitle(self) -> str:
-        override = VOICE_DISPLAY_OVERRIDES.get(self.voice_id)
-        if override is not None:
-            return override[1]
-        return ""
+        parts = _voice_display_parts(self.voice_id)
+        return parts[1] if parts is not None else ""
 
     @property
     def button_label(self) -> str:
