@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from urllib.parse import parse_qsl
 
-from .assets import get_learning_item_asset, resolve_runtime_asset_path, PRIMARY_IMAGE_ROLE
+from .assets import get_learning_item_asset, get_learning_item_tts_voice_id, resolve_runtime_asset_path, PRIMARY_IMAGE_ROLE
 from .config import get_tts_base_url
 from .db import get_connection, get_user, utc_now
 from .families import get_user_family
@@ -138,6 +138,8 @@ def public_question(question: dict[str, object]) -> dict[str, object]:
         "hinted": question["exercise_type"] == "jumbled_letters" and bool(question["used_help"]),
         "image_asset_id": image_asset_id,
         "tts_available": get_tts_base_url() is not None,
+        # The word's saved voice; the client falls back to the listener's voice.
+        "voice_id": get_learning_item_tts_voice_id(int(question["learning_item_id"])) if get_tts_base_url() else None,
     }
 
 

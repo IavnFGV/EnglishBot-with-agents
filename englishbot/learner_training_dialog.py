@@ -38,6 +38,7 @@ from .training_handlers import (
 )
 from .tts import TTSClientError, TTSVoiceCatalog, build_tts_client, is_tts_enabled
 from .user_profiles import get_user_tts_voice_id, set_user_tts_voice_id
+from .assets import get_learning_item_tts_voice_id, set_learning_item_tts_voice_id
 from .mini_app import question_token
 
 
@@ -174,11 +175,24 @@ def _build_medium_letter_items(question: dict[str, object]) -> list[dict[str, st
     ]
 
 
+def _current_item_id(telegram_user_id: int) -> int | None:
+    question = get_current_question(telegram_user_id)
+    item_id = question.get("learning_item_id") if question else None
+    return item_id if isinstance(item_id, int) else None
+
+
+def _effective_voice_id(telegram_user_id: int) -> str | None:
+    """The current word's saved voice, else the listener's own voice."""
+    item_id = _current_item_id(telegram_user_id)
+    item_voice_id = get_learning_item_tts_voice_id(item_id) if item_id is not None else None
+    return item_voice_id or get_user_tts_voice_id(telegram_user_id)
+
+
 def _build_voice_items(
     telegram_user_id: int,
     catalog: TTSVoiceCatalog,
 ) -> list[dict[str, str]]:
-    saved_voice_id = get_user_tts_voice_id(telegram_user_id)
+    saved_voice_id = _effective_voice_id(telegram_user_id)
     items = [
         {
             "id": DEFAULT_VOICE_OPTION_ID,
@@ -212,7 +226,7 @@ def _build_voice_screen_text(
 ) -> str:
     if catalog is None:
         return translate_for_user(telegram_user_id, "settings.tts_voice_unavailable")
-    current_voice_id = catalog.resolve_voice_id(get_user_tts_voice_id(telegram_user_id))
+    current_voice_id = catalog.resolve_voice_id(_effective_voice_id(telegram_user_id))
     current_voice = catalog.find_voice(current_voice_id)
     voice_name = current_voice.display_name if current_voice is not None else current_voice_id
     return "\n".join(
@@ -546,10 +560,12 @@ async def _select_voice(
     await callback.answer()
     if callback.from_user is None:
         return
-    set_user_tts_voice_id(
-        callback.from_user.id,
-        None if voice_id == DEFAULT_VOICE_OPTION_ID else voice_id,
-    )
+    picked_voice_id = None if voice_id == DEFAULT_VOICE_OPTION_ID else voice_id
+    set_user_tts_voice_id(callback.from_user.id, picked_voice_id)
+    # The current word keeps this voice next time it comes up.
+    item_id = _current_item_id(callback.from_user.id)
+    if item_id is not None:
+        set_learning_item_tts_voice_id(item_id, picked_voice_id)
     await dialog_manager.switch_to(LearnerTrainingDialogSG.quiz, show_mode=ShowMode.EDIT)
 
 

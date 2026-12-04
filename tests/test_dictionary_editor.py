@@ -203,3 +203,50 @@ def test_editor_keyboard_opens_web_app(family: int) -> None:
     keyboard = build_editor_keyboard(PARENT, "https://example.org/mini-app")
     assert keyboard.inline_keyboard[0][0].web_app.url == "https://example.org/mini-app/editor"
     assert keyboard.inline_keyboard[1][0].callback_data == "editor:telegram"
+
+
+def test_word_voice_is_listed_saved_and_previewed(family: int, monkeypatch) -> None:
+    from englishbot import tts
+    from englishbot.dictionary_editor import route_editor_request
+    from englishbot.tts import TTSVoice, TTSVoiceCatalog
+
+    calls = []
+
+    class Client:
+        model_key = "test-model"
+
+        def fetch_voices(self):
+            return TTSVoiceCatalog("af_heart", (TTSVoice("af_heart", "x"), TTSVoice("bm_george", "y")))
+
+        def synthesize(self, *, text, voice_id):
+            calls.append((text, voice_id))
+            return b"OggS" + voice_id.encode()
+
+    monkeypatch.setattr(tts, "build_tts_client", lambda: Client())
+    topic = create_topic(PARENT, "Animals")
+    word = create_word(PARENT, topic["id"], "cat")
+    assert word["voice_id"] is None
+    assert route_editor_request("GET", ["voices"], PARENT, b"") == {"voices": [
+        {"id": "af_heart", "name": "Hannah", "details": "Female, US"},
+        {"id": "bm_george", "name": "George", "details": "Male, UK"},
+    ]}
+
+    saved = route_editor_request("POST", ["words", str(word["id"]), "voice"], CHILD, b'{"voice_id": "bm_george"}')
+    assert saved["voice_id"] == "bm_george"
+    assert list_words(PARENT, topic["id"])["words"][0]["voice_id"] == "bm_george"
+    audio, content_type = route_editor_request("GET", ["words", str(word["id"]), "voice", "af_heart"], PARENT, b"")
+    assert (audio, content_type) == (b"OggSaf_heart", "audio/ogg")
+    assert calls == [("cat", "af_heart")]
+
+    assert error_code(lambda: route_editor_request("POST", ["words", str(word["id"]), "voice"], PARENT, b'{"voice_id": "en_US_ryan"}')) == "invalid_voice"
+    assert error_code(lambda: route_editor_request("POST", ["words", str(word["id"]), "voice"], STRANGER, b'{"voice_id": "af_heart"}')) == "word_not_found"
+    cleared = route_editor_request("POST", ["words", str(word["id"]), "voice"], PARENT, b'{"voice_id": null}')
+    assert cleared["voice_id"] is None
+
+
+def test_voices_list_is_empty_without_tts(family: int, monkeypatch) -> None:
+    from englishbot import tts
+    from englishbot.dictionary_editor import route_editor_request
+
+    monkeypatch.setattr(tts, "build_tts_client", lambda: None)
+    assert route_editor_request("GET", ["voices"], PARENT, b"") == {"voices": []}

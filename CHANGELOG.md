@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-04
+- Every word remembers its voice. The voice last picked for a word (`learning_items.tts_voice_id`) is used before the listener's own voice, in the Mini App and in Telegram. It is picked in the Mini App ("Other voice"), in the Telegram training voice screen (which still also changes the listener's voice), or in the web editor's new "Voice" section on a word, where a tap plays the word in that voice (a verb says all three forms) and "Learner's voice" clears it.
+- Mini App: "Other voice" opens the voices in a sheet over the screen, two per row with "Female, US"-style details, instead of a list below the buttons that had to be scrolled to.
 - TTS voices switched from Piper to Kokoro v1.0 (fp16) in tts-service; the API is unchanged. Voice names and accents now come from the Kokoro id (`af_heart` -> "Hannah - Female, US", `bm_george` -> "George - Male, UK") instead of a fixed table of Piper voices; a saved Piper voice falls back to the service default. Default `ENGLISHBOT_TTS_TIMEOUT_SECONDS` is now 15, since Kokoro needs a few seconds per word on the 2-CPU VPS. Set a new `ENGLISHBOT_TTS_MODEL_KEY` (e.g. `kokoro-1.0-fp16`) so old clips are synthesized again.
 
 ## 2026-12-01

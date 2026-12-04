@@ -137,15 +137,26 @@ async function loadImage(assetId, frame) {
   } finally { clearTimeout(spinnerTimer); }
 }
 
+// Voice names, "Female, US" details and ids from /voices; userVoice is the listener's own voice.
 let voices = null;
-let voiceIndex = null;
+let voiceDetails = [];
+let voiceIds = [];
+let userVoice = 0;
 let audio = null;
 let audioLoading = false;
 
 const audioCache = new Map();
 
-function voicePath() {
-  return voiceIndex === null ? '/tts' : `/tts/${voiceIndex}`;
+// A word keeps the voice last picked for it; other words use the listener's voice.
+function voiceIndexFor(question) {
+  if (!voices) return null;
+  const saved = question?.voice_id ? voiceIds.indexOf(question.voice_id) : -1;
+  return saved >= 0 ? saved : userVoice;
+}
+
+function voicePath(question = state?.question) {
+  const index = voiceIndexFor(question);
+  return index === null ? '/tts' : `/tts/${index}`;
 }
 
 function audioUrl(token, path) {
@@ -170,7 +181,7 @@ async function prefetchQuestion(question) {
   if (question.image_asset_id) imageUrl(question.image_asset_id).catch(() => {});
   if (question.tts_available) {
     await ensureVoices();
-    audioUrl(question.token, voicePath()).catch(() => {});
+    audioUrl(question.token, voicePath(question)).catch(() => {});
   }
 }
 
@@ -195,7 +206,9 @@ function ensureVoices() {
   if (!voicesLoading) {
     voicesLoading = api('/voices').then(response => response.json()).then(data => {
       voices = data.voices;
-      if (voiceIndex === null) voiceIndex = data.current;
+      voiceDetails = data.details || [];
+      voiceIds = data.ids || [];
+      userVoice = data.current;
       return true;
     }).catch(() => { voicesLoading = null; return false; });
   }
@@ -211,35 +224,44 @@ async function listen() {
 
 function showVoiceName() {
   const caption = app.querySelector('.voice-name');
-  if (caption && voices && voiceIndex !== null) caption.textContent = t('voice_name', { voice: voices[voiceIndex] });
+  const index = voiceIndexFor(state?.question);
+  if (caption && index !== null) caption.textContent = t('voice_name', { voice: voices[index] });
 }
 
-// "Other voice" opens the list of voices; a tap on one plays the word in it and closes the list.
+// "Other voice" opens a sheet over the screen; a tap plays the word in that voice and keeps it for the word.
 async function toggleVoicePicker() {
-  const picker = app.querySelector('.voice-picker');
-  if (!picker || busy) return;
-  if (!picker.hidden) { picker.hidden = true; return; }
+  const sheet = app.querySelector('.voice-sheet');
+  if (!sheet || busy) return;
+  if (!sheet.hidden) { sheet.hidden = true; return; }
   if (!(await ensureVoices())) {
     const feedback = app.querySelector('.feedback');
     if (feedback) feedback.replaceChildren(el('span', 'pill neutral', t('audio_unavailable')));
     return;
   }
   if (!voices.length) return;
-  picker.replaceChildren(...voices.map((name, index) => {
-    const option = el('button', `secondary voice-option${index === voiceIndex ? ' selected' : ''}`, name);
-    option.onclick = () => pickVoice(index);
+  const current = voiceIndexFor(state?.question);
+  const panel = el('div', 'voice-panel');
+  panel.replaceChildren(...voices.map((name, index) => {
+    const option = el('button', `secondary voice-option${index === current ? ' selected' : ''}`);
+    option.append(el('span', 'voice-option-name', name));
+    if (voiceDetails[index]) option.append(el('span', 'voice-option-detail', voiceDetails[index]));
+    option.onclick = event => { event.stopPropagation(); pickVoice(index); };
     return option;
   }));
-  picker.hidden = false;
+  sheet.replaceChildren(panel);
+  sheet.hidden = false;
 }
 
 async function pickVoice(index) {
-  if (busy || audioLoading) return;
-  const picker = app.querySelector('.voice-picker');
-  if (picker) picker.hidden = true;
-  voiceIndex = index;
+  if (busy || audioLoading || !state?.question) return;
+  const sheet = app.querySelector('.voice-sheet');
+  if (sheet) sheet.hidden = true;
+  const question = state.question;
+  question.voice_id = voiceIds[index] || null;
   showVoiceName();
-  await play(`/tts/${voiceIndex}`);
+  // Saving may fail quietly: the word still plays in the picked voice now.
+  api('/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voice: index }) }).catch(() => {});
+  await play(`/tts/${index}`);
 }
 
 function button(text, action, value, className = '') {
@@ -602,7 +624,7 @@ function sfx(kind) {
 async function speak(question) {
   if (!question?.tts_available) return;
   try {
-    const url = await audioUrl(question.token, voicePath());
+    const url = await audioUrl(question.token, voicePath(question));
     if (soundContext) {
       try {
         const data = await (await fetch(url)).arrayBuffer();
@@ -1024,9 +1046,10 @@ function render() {
     const voiceButton = el('button', 'secondary listen', t('other_voice'));
     voiceButton.onclick = toggleVoicePicker;
     sound.append(listenButton, voiceButton);
-    const picker = el('div', 'voice-picker');
-    picker.hidden = true;
-    app.append(sound, el('div', 'voice-name'), picker);
+    const sheet = el('div', 'voice-sheet');
+    sheet.hidden = true;
+    sheet.onclick = () => { sheet.hidden = true; };
+    app.append(sound, el('div', 'voice-name'), sheet);
     showVoiceName();
   }
   if (q.type === 'typed_answer') app.querySelector('input.answer')?.focus();

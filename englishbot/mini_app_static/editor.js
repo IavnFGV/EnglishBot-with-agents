@@ -245,6 +245,7 @@ function showWord(topic, word, savedMessage = false) {
     saveButton,
     status,
     word ? pictureSection(word, (updated) => { word = updated; }, setStatus) : null,
+    word ? voiceSection(word, (updated) => { word = updated; }, setStatus) : null,
     word ? el('div', { class: 'spacer' }) : null,
     word ? el('button', { class: 'danger', onclick: () => confirmThen(t('delete_word_confirm'), async () => {
       await postJson(`/words/${word.id}/delete`);
@@ -253,6 +254,59 @@ function showWord(topic, word, savedMessage = false) {
   );
   if (!word) textInput.focus();
   if (savedMessage) setStatus(t('saved'), 'ok');
+}
+
+// Voices come from the TTS service; an empty list (TTS off) hides the section.
+let voicesPromise = null;
+let voiceAudio = null;
+
+function loadVoices() {
+  if (!voicesPromise) voicesPromise = getJson('/voices').then((data) => data.voices || []).catch(() => { voicesPromise = null; return []; });
+  return voicesPromise;
+}
+
+async function playWordVoice(word, voiceId) {
+  const response = await api(`/words/${word.id}/voice/${encodeURIComponent(voiceId)}?t=${encodeURIComponent(word.text)}`);
+  if (voiceAudio) { voiceAudio.pause(); URL.revokeObjectURL(voiceAudio.src); }
+  voiceAudio = new Audio(URL.createObjectURL(await response.blob()));
+  await voiceAudio.play();
+}
+
+function voiceSection(word, onChange, setStatus) {
+  const section = el('div', { class: 'section', hidden: true });
+  const render = (voices) => {
+    const current = voices.some((voice) => voice.id === word.voice_id) ? word.voice_id : null;
+    const choice = (voiceId, text) => el('button', {
+      class: `choice${voiceId === current ? ' selected' : ''}`,
+      onclick: () => pick(voices, voiceId),
+    }, text);
+    section.replaceChildren(
+      el('strong', {}, t('voice')),
+      el('span', { class: 'muted' }, t('voice_hint')),
+      el('div', { class: 'choices' },
+        choice(null, t('voice_default')),
+        ...voices.map((voice) => choice(voice.id, voice.details ? `${voice.name} · ${voice.details}` : voice.name))),
+    );
+  };
+  const pick = async (voices, voiceId) => {
+    section.querySelectorAll('button').forEach((button) => { button.disabled = true; });
+    try {
+      word = await postJson(`/words/${word.id}/voice`, { voice_id: voiceId });
+      onChange(word);
+      render(voices);
+      if (voiceId) await playWordVoice(word, voiceId);
+      setStatus(t('saved'), 'ok');
+    } catch (error) {
+      setStatus(errorText(error), 'error');
+      render(voices);
+    }
+  };
+  loadVoices().then((voices) => {
+    if (!voices.length) return;
+    render(voices);
+    section.hidden = false;
+  });
+  return section;
 }
 
 function pictureSection(word, onChange, setStatus) {

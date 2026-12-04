@@ -390,6 +390,13 @@ def test_dialog_voice_selection_persists_and_listen_uses_selected_voice(
     assert get_user_tts_voice_id(user.id) == "en_GB_alan"
     assert captured == {"text": "word-1", "voice_id": "en_GB_alan"}
     assert len(message.voice_answers) == 1
+    # The word keeps the picked voice even after the listener's own voice changes.
+    from englishbot.assets import get_learning_item_tts_voice_id
+    from englishbot.user_profiles import set_user_tts_voice_id
+
+    assert get_learning_item_tts_voice_id(1) == "en_GB_alan"
+    set_user_tts_voice_id(user.id, "en_US_lessac")
+    assert "Alan" in str(asyncio.run(get_voice_window_data(manager))["screen_text"])
 
 
 def test_dialog_listen_failure_keeps_active_question(

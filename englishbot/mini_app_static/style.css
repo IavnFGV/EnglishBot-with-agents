@@ -129,9 +129,13 @@ input.answer::placeholder { color: var(--muted); font-weight: 700; font-size: 1.
 .sound { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .listen { min-height: 48px; padding: 8px 18px; font-size: 1.05rem; }
 .voice-name { min-height: 1.2em; margin-top: -6px; text-align: center; color: var(--muted); font-size: .9rem; font-weight: 700; }
-.voice-picker { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.voice-picker[hidden] { display: none; }
-.voice-option { min-height: 44px; padding: 6px 14px; font-size: 1rem; }
+/* Voice list: a sheet over the screen, so it never ends up below the fold. */
+.voice-sheet { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: rgba(10, 16, 32, .45); }
+.voice-sheet[hidden] { display: none; }
+.voice-panel { width: 100%; max-width: 560px; max-height: 75vh; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); background: var(--surface); border-radius: 24px 24px 0 0; box-shadow: 0 -6px 24px rgba(0, 0, 0, .2); }
+.voice-option { min-height: 56px; padding: 6px 10px; font-size: 1rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.voice-option-name { font-weight: 800; }
+.voice-option-detail { font-size: .8rem; opacity: .75; }
 .voice-option.selected { background: var(--accent); color: var(--accent-ink); box-shadow: 0 5px 0 var(--accent-deep); }
 
 /* Finish screen */

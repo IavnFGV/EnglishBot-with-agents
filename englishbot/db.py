@@ -50,6 +50,9 @@ def _ensure_learning_item_type_schema(connection: sqlite3.Connection) -> None:
         connection.execute("ALTER TABLE learning_items ADD COLUMN details_json TEXT")
     if "verb_id" not in columns:
         connection.execute("ALTER TABLE learning_items ADD COLUMN verb_id INTEGER REFERENCES irregular_verbs (id)")
+    if "tts_voice_id" not in columns:
+        # The voice last picked for this word; NULL means the listener's own voice.
+        connection.execute("ALTER TABLE learning_items ADD COLUMN tts_voice_id TEXT")
     _ensure_irregular_verbs(connection)
 
 
@@ -523,8 +526,8 @@ def _rebuild_learning_items_for_family_schema(connection: sqlite3.Connection) ->
         "created_at",
         "updated_at",
     }
-    # Item type columns are added later by _ensure_learning_item_type_schema and must survive restarts.
-    if learning_item_columns - {"item_type", "details_json", "verb_id"} == expected_columns:
+    # Item type and voice columns are added later by _ensure_learning_item_type_schema and must survive restarts.
+    if learning_item_columns - {"item_type", "details_json", "verb_id", "tts_voice_id"} == expected_columns:
         return
 
     connection.execute("DROP TRIGGER IF EXISTS trg_learning_items_set_workbook_key")

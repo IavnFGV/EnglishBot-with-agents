@@ -339,6 +339,24 @@ def delete_cached_telegram_file_id(asset_id: int, telegram_media_kind: str) -> N
         )
 
 
+def get_learning_item_tts_voice_id(learning_item_id: int) -> str | None:
+    """The voice last picked for this word, or None to use the listener's own voice."""
+    with db.get_connection() as connection:
+        row = connection.execute(
+            "SELECT tts_voice_id FROM learning_items WHERE id = ?", (int(learning_item_id),)
+        ).fetchone()
+    return str(row["tts_voice_id"]) if row is not None and row["tts_voice_id"] else None
+
+
+def set_learning_item_tts_voice_id(learning_item_id: int, voice_id: str | None) -> None:
+    normalized = str(voice_id).strip() if voice_id else None
+    with db.get_connection() as connection:
+        connection.execute(
+            "UPDATE learning_items SET tts_voice_id = ? WHERE id = ?",
+            (normalized or None, int(learning_item_id)),
+        )
+
+
 def get_learning_item_tts_variant(
     learning_item_id: int,
     *,

@@ -504,13 +504,62 @@ def test_voice_switch_plays_picked_voice_without_changing_setting(tmp_path: Path
         return asyncio.run(run())
 
     voices = json_module.loads(request("/voices").split(b"\r\n\r\n", 1)[1])
-    assert voices == {"voices": ["Anna", "Ben", "Cleo"], "current": 1}
+    assert voices == {"voices": ["Anna", "Ben", "Cleo"], "details": ["", "", ""], "ids": ["a", "b", "c"], "current": 1}
     assert request("/tts/2").endswith(b"OggSc")
     assert request("/tts").endswith(b"OggSb")
     assert calls == ["c", "b"]
     assert get_user_tts_voice_id(user_id) == "b"
     assert error_code(lambda: request("/tts/9")) == "invalid_voice"
     assert error_code(lambda: request("/tts/x")) == "invalid_voice"
+
+
+def test_picked_voice_is_kept_for_the_word(tmp_path: Path, monkeypatch) -> None:
+    import json as json_module
+    from englishbot import tts
+    from englishbot.assets import get_learning_item_tts_voice_id
+    from englishbot.mini_app import public_question
+    from englishbot.training import get_current_question
+    from englishbot.tts import TTSVoice, TTSVoiceCatalog
+    from englishbot.user_profiles import get_user_tts_voice_id, set_user_tts_voice_id
+
+    user_id, session_id = seed(tmp_path)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", TOKEN)
+    monkeypatch.setenv("ENGLISHBOT_TTS_BASE_URL", "http://tts.internal")
+    set_user_tts_voice_id(user_id, "b")
+    calls = []
+
+    class Client:
+        model_key = "test-model"
+        def fetch_voices(self):
+            return TTSVoiceCatalog("a", (TTSVoice("a", "Anna"), TTSVoice("b", "Ben"), TTSVoice("c", "Cleo")))
+        def synthesize(self, *, text, voice_id):
+            calls.append(voice_id)
+            return b"OggS" + voice_id.encode()
+
+    monkeypatch.setattr(tts, "build_tts_client", lambda: Client())
+    headers = {"x-telegram-init-data": sign_test_init_data(user_id, TOKEN)}
+
+    def request(method: str, path: str, body: bytes = b"") -> bytes:
+        async def run():
+            reader = asyncio.StreamReader()
+            reader.feed_data(body)
+            reader.feed_eof()
+            request_headers = {**headers, "content-length": str(len(body))}
+            return await _mini_app_response(method, f"/mini-app/api/sessions/{session_id}{path}", request_headers, reader, None)
+        return asyncio.run(run())
+
+    question = get_current_question(user_id)
+    item_id = int(question["learning_item_id"])
+    assert public_question(question)["voice_id"] is None
+    saved = json_module.loads(request("POST", "/voice", b'{"voice": 2}').split(b"\r\n\r\n", 1)[1])
+    assert saved == {"voice_id": "c"}
+    assert get_learning_item_tts_voice_id(item_id) == "c"
+    assert public_question(get_current_question(user_id))["voice_id"] == "c"
+    # Plain Listen now uses the word's voice; the listener's own setting is untouched.
+    assert request("GET", "/tts").endswith(b"OggSc")
+    assert get_user_tts_voice_id(user_id) == "b"
+    assert error_code(lambda: request("POST", "/voice", b'{"voice": 9}')) == "invalid_voice"
+    assert error_code(lambda: request("POST", "/voice", b"nope")) == "invalid_voice"
 
 
 def test_ball_game_answers_through_server_and_has_labels(tmp_path: Path) -> None:

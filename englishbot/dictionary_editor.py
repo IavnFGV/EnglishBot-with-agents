@@ -14,6 +14,7 @@ from .assets import (
     get_learning_item_asset,
     replace_learning_item_assets_for_role,
     resolve_runtime_asset_path,
+    set_learning_item_tts_voice_id,
     store_teacher_content_image,
 )
 from .db import get_connection, utc_now
@@ -21,7 +22,7 @@ from .families import get_user_family
 from .i18n import LANGUAGE_LABELS, translate_for_user
 from .mini_app import MiniAppError
 from .teacher_content import TRANSLATION_LANGUAGE_CODES, create_teacher_topic, create_teacher_topic_item
-from .verbs import ITEM_TYPE_VERB, ITEM_TYPE_WORD, VERB_COLUMNS, VERB_JOIN, row_forms
+from .verbs import ITEM_TYPE_VERB, ITEM_TYPE_WORD, VERB_COLUMNS, VERB_JOIN, expected_answer, row_forms, speech_text
 
 
 MAX_IMAGE_SIDE = 1024
@@ -31,6 +32,7 @@ LABEL_KEYS = (
     "delete_topic_confirm", "words", "new_word", "word", "translation",
     "other_languages", "save", "saved", "delete_word", "delete_word_confirm",
     "photo", "choose_photo", "photo_url", "use_url", "remove_photo", "no_words",
+    "voice", "voice_default", "voice_hint",
     "no_topics", "uploading", "error", "expired", "back", "cancel", "word_count",
     "search", "draft_title", "draft_name", "draft_topic", "already_known", "assign_to",
     "dont_assign", "mode", "save_draft", "draft_saved", "draft_saved_assigned", "add_item",
@@ -195,7 +197,7 @@ def delete_topic(user_id: int, topic_id: int) -> dict[str, object]:
 
 def _serialize_word(connection, word_id: int) -> dict[str, object]:
     word = connection.execute(
-        f"SELECT learning_items.id, learning_items.text, learning_items.item_type, {VERB_COLUMNS} "
+        f"SELECT learning_items.id, learning_items.text, learning_items.item_type, learning_items.tts_voice_id, {VERB_COLUMNS} "
         f"FROM learning_items {VERB_JOIN} WHERE learning_items.id = ?",
         (word_id,),
     ).fetchone()
@@ -212,6 +214,7 @@ def _serialize_word(connection, word_id: int) -> dict[str, object]:
         "text": str(word["text"]),
         "translations": {code: translations.get(code, "") for code in TRANSLATION_LANGUAGE_CODES},
         "image_id": int(image["asset_id"]) if image is not None else None,
+        "voice_id": word["tts_voice_id"],
         **_verb_fields(word),
     }
 
@@ -391,6 +394,63 @@ def word_image_path(user_id: int, word_id: int) -> Path:
     return path
 
 
+def _voice_catalog():
+    from .tts import TTSClientError, build_tts_client
+
+    client = build_tts_client()
+    if client is None:
+        raise _error("tts_unavailable", 503)
+    try:
+        return client, client.fetch_voices()
+    except TTSClientError as exc:
+        raise _error("tts_unavailable", 503) from exc
+
+
+def list_voices() -> dict[str, object]:
+    """Voices a word can be given; empty when TTS is off or down."""
+    try:
+        _client, catalog = _voice_catalog()
+    except MiniAppError:
+        return {"voices": []}
+    return {"voices": [{"id": voice.voice_id, "name": voice.display_name, "details": voice.subtitle} for voice in catalog.voices]}
+
+
+def set_word_voice(user_id: int, word_id: int, voice_id: object) -> dict[str, object]:
+    """Save the voice the word is spoken in; None goes back to the listener's own voice."""
+    family_id = _family_id(user_id)
+    with get_connection() as connection:
+        _require_word(connection, family_id, word_id)
+    clean_voice_id = str(voice_id).strip() if voice_id else None
+    if clean_voice_id is not None and _voice_catalog()[1].find_voice(clean_voice_id) is None:
+        raise _error("invalid_voice")
+    set_learning_item_tts_voice_id(word_id, clean_voice_id)
+    with get_connection() as connection:
+        return _serialize_word(connection, word_id)
+
+
+def word_voice_audio(user_id: int, word_id: int, voice_id: str) -> tuple[bytes, str]:
+    """The word as tasks speak it (a verb says all three forms), in the given voice."""
+    from .tts import TTSClientError, get_or_create_learning_item_tts_variant
+
+    family_id = _family_id(user_id)
+    with get_connection() as connection:
+        _require_word(connection, family_id, word_id)
+        word = _serialize_word(connection, word_id)
+    client, catalog = _voice_catalog()
+    if catalog.find_voice(voice_id) is None:
+        raise _error("invalid_voice")
+    forms = word["forms"]
+    text = speech_text(str(word["text"]), expected_answer(forms["past"], forms["participle"])) if forms else str(word["text"])
+    try:
+        variant = get_or_create_learning_item_tts_variant(
+            client=client, learning_item_id=word_id, text=text, preferred_voice_id=None, explicit_voice_id=voice_id
+        )
+        path = resolve_runtime_asset_path(str(variant["local_path"]))
+        return path.read_bytes(), mimetypes.guess_type(path.name)[0] or "audio/ogg"
+    except (TTSClientError, OSError, ValueError) as exc:
+        raise _error("tts_unavailable", 503) from exc
+
+
 def _int_part(value: str) -> int:
     try:
         return int(value)
@@ -412,6 +472,8 @@ def route_editor_request(method: str, parts: list[str], user_id: int, body: byte
     """Dispatch /mini-app/api/editor/<parts>; returns a JSON dict or (bytes, content_type)."""
     if method == "GET" and parts in ([], ["topics"]):
         return list_topics(user_id)
+    if method == "GET" and parts == ["voices"]:
+        return list_voices()
     if parts == ["words", "search"] and method == "POST":
         payload = _json(body)
         item_type = payload.get("type") if payload.get("type") in (ITEM_TYPE_WORD, ITEM_TYPE_VERB) else None
@@ -447,6 +509,10 @@ def route_editor_request(method: str, parts: list[str], user_id: int, body: byte
             return set_word_image_from_url(user_id, word_id, _json(body).get("url"))
         if method == "POST" and rest == ["image", "delete"]:
             return clear_word_image(user_id, word_id)
+        if method == "POST" and rest == ["voice"]:
+            return set_word_voice(user_id, word_id, _json(body).get("voice_id"))
+        if method == "GET" and len(rest) == 2 and rest[0] == "voice":
+            return word_voice_audio(user_id, word_id, rest[1])
     if len(parts) == 3 and parts[0] == "words" and parts[2] == "heroine" and method == "POST":
         from .heroine_pictures import request_picture
 

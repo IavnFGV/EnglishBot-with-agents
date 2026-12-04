@@ -7,7 +7,11 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 
-from .assets import create_learning_item_tts_variant, get_learning_item_tts_variant
+from .assets import (
+    create_learning_item_tts_variant,
+    get_learning_item_tts_variant,
+    get_learning_item_tts_voice_id,
+)
 from .config import get_tts_base_url, get_tts_model_key, get_tts_timeout_seconds
 
 
@@ -223,12 +227,16 @@ def get_or_create_learning_item_tts_variant(
     learning_item_id: int,
     text: str,
     preferred_voice_id: str | None,
+    explicit_voice_id: str | None = None,
 ):
+    """Voice order: one picked right now, then the word's saved voice, then the listener's."""
     normalized_text = str(text).strip()
     if not normalized_text:
         raise TTSValidationError("TTS text is empty.")
     catalog = client.fetch_voices()
-    voice_id = catalog.resolve_voice_id(preferred_voice_id)
+    voice_id = catalog.resolve_voice_id(
+        explicit_voice_id or get_learning_item_tts_voice_id(learning_item_id) or preferred_voice_id
+    )
     model_key = str(getattr(client, "model_key", "") or get_tts_model_key()).strip()
     variant_row = get_learning_item_tts_variant(
         learning_item_id,

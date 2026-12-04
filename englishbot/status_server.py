@@ -74,7 +74,7 @@ def _json_response(status: int, value: dict[str, object]) -> bytes:
 
 async def _mini_app_response(method: str, path: str, headers: dict[str, str], reader: asyncio.StreamReader, bot) -> bytes:
     from .config import load_config, get_tts_base_url
-    from .assets import NO_IMAGE_PLACEHOLDER_PATH, resolve_runtime_asset_path
+    from .assets import NO_IMAGE_PLACEHOLDER_PATH, resolve_runtime_asset_path, set_learning_item_tts_voice_id
     from .mini_app import MiniAppError, apply_action, authorize_session, claim_completion_notification, heroine_pose_path, interface_labels, safe_media_path, session_state, validate_init_data
     from .training import get_current_question, get_training_session
     from .tts import build_tts_client, get_or_create_learning_item_tts_variant, TTSClientError
@@ -168,7 +168,35 @@ async def _mini_app_response(method: str, path: str, headers: dict[str, str], re
         except TTSClientError:
             raise MiniAppError("tts_unavailable", 503)
         index = next((position for position, voice in enumerate(catalog.voices) if voice.voice_id == current), 0)
-        return _json_response(200, {"voices": [voice.display_name for voice in catalog.voices], "current": index})
+        return _json_response(200, {
+            "voices": [voice.display_name for voice in catalog.voices],
+            "details": [voice.subtitle for voice in catalog.voices],
+            "ids": [voice.voice_id for voice in catalog.voices],
+            "current": index,
+        })
+    if len(parts) == 5 and parts[4] == "voice" and method == "POST":
+        # The voice picked for the current word is kept for this word next time.
+        try:
+            length = int(headers.get("content-length", "0"))
+            if length < 1 or length > 1024:
+                raise ValueError
+            payload = json.loads(await asyncio.wait_for(reader.readexactly(length), timeout=5))
+            index = int(payload["voice"]) if isinstance(payload, dict) else -1
+        except (ValueError, KeyError, TypeError, UnicodeDecodeError, asyncio.IncompleteReadError):
+            raise MiniAppError("invalid_voice")
+        question = get_current_question(user_id)
+        if question is None or int(question["session_id"]) != session_id:
+            raise MiniAppError("session_not_found", 404)
+        if get_tts_base_url() is None:
+            raise MiniAppError("tts_unavailable", 503)
+        try:
+            voices = (await asyncio.to_thread(build_tts_client().fetch_voices)).voices
+        except TTSClientError:
+            raise MiniAppError("tts_unavailable", 503)
+        if not 0 <= index < len(voices):
+            raise MiniAppError("invalid_voice")
+        await asyncio.to_thread(set_learning_item_tts_voice_id, int(question["learning_item_id"]), voices[index].voice_id)
+        return _json_response(200, {"voice_id": voices[index].voice_id})
     if len(parts) in {5, 6} and parts[4] == "tts" and method == "GET":
         if len(parts) == 6 and not parts[5].isdigit():
             raise MiniAppError("invalid_voice")
