@@ -46,8 +46,9 @@ services:
 
   # Optional picture artist. Isolated on purpose: no .env, no database, not on the edge
   # network; it sees only the shared heroine folder and its own Codex login.
-  # Internet only through egress-proxy (infra-vps allowlist): the internal egress network
-  # has no route out, so Codex cannot send its login anywhere else.
+  # Internet only through egress-proxy (infra-vps profile `englishbot-artist` in config/egress.yml):
+  # the internal network egress-englishbot-artist has no route out, so Codex cannot send its login
+  # anywhere else.
   heroine-artist:
     build: infra/heroine-artist
     restart: unless-stopped
@@ -66,12 +67,12 @@ services:
       HTTP_PROXY: http://egress-proxy:3128
       NO_PROXY: localhost,127.0.0.1
     networks:
-      - egress
+      - egress-englishbot-artist
 
 networks:
-  egress:
+  egress-englishbot-artist:
     external: true
-    name: egress
+    name: egress-englishbot-artist
   edge:
     external: true
     name: edge

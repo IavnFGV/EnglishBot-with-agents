@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-10
+- heroine-artist moved from the shared infra-vps network `egress` to its own `egress-englishbot-artist` (infra-vps egress profile `englishbot-artist`, IavnFGV/infra-vps#6): every service now has its own proxy and allowlist, and the artist no longer shares a network with other services' Codex containers. Same `HTTPS_PROXY`, same OpenAI domains.
 - heroine-artist reaches the internet only through infra-vps `egress-proxy:3128` (OpenAI domain allowlist): it now sits only on the external internal network `egress` with `HTTPS_PROXY`/`HTTP_PROXY` set, and its own `artist` network with full internet access is gone. Codex runs without a sandbox and a scene idea goes into its prompt as is, so a harmful instruction there could have sent the Codex login (`codex-home/auth.json`) to any server. Deploy now needs the `egress` network from infra-vps (#15).
 
 ## 2026-12-04

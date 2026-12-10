@@ -182,7 +182,7 @@ For local development, run `python -m englishbot` and use the existing port 8080
 
 ## Optional heroine artist
 
-The `heroine-artist` service in `docker-compose.yml` draws word pictures with the Codex CLI on the owner's ChatGPT subscription. It is isolated on purpose: no `.env`, no database, uid 1000, only on the internal `egress` network of infra-vps (not `edge`): it reaches the internet only through `egress-proxy:3128` with the OpenAI domain allowlist (`HTTPS_PROXY`), so text in a scene idea cannot make Codex send its login elsewhere. Deploy needs the `egress` network to exist (infra-vps creates it). It mounts only:
+The `heroine-artist` service in `docker-compose.yml` draws word pictures with the Codex CLI on the owner's ChatGPT subscription. It is isolated on purpose: no `.env`, no database, uid 1000, only on the internal `egress-englishbot-artist` network of infra-vps (egress profile `englishbot-artist`) (not `edge`): it reaches the internet only through `egress-proxy:3128` with the OpenAI domain allowlist (`HTTPS_PROXY`), so text in a scene idea cannot make Codex send its login elsewhere. Deploy needs the `egress-englishbot-artist` network to exist (infra-vps creates it from its egress profile). It mounts only:
 
 ```text
 /srv/services/englishbot/heroine      -> /work (shared with the bot at /app/heroine)
