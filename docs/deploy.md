@@ -180,6 +180,20 @@ Static files are packaged under `englishbot/mini_app_static/`. The API prefix is
 
 For local development, run `python -m englishbot` and use the existing port 8080. A Telegram WebApp launch requires a publicly reachable HTTPS URL; use an HTTPS development tunnel and set `ENGLISHBOT_MINI_APP_URL` to its `/mini-app` URL. The bot creates the official inline WebApp button for each session, so BotFather Main Mini App registration and a menu button are not required for this version. Do not set the menu button to this URL yet: a menu launch has no session id and cannot open a question. If BotFather asks you to pair a website domain with the bot, use `/setdomain` for that HTTPS domain. Leave `ENGLISHBOT_MINI_APP_URL` empty to keep the original Telegram training launch with no interface choice. Do not put the bot token in the URL or frontend.
 
+## Optional feedback to Report Hub
+
+`/feedback` needs two values in the stack `.env`; without either the command is off:
+
+```text
+ENGLISHBOT_REPORT_HUB_URL=http://report-hub-app:8080
+ENGLISHBOT_REPORT_HUB_TOKEN=<token>
+```
+
+- The `app` container is on the regular `edge` network, not on an egress profile of infra-vps, so no allowlist change is needed. Report Hub's API is on the same network as `report-hub-app:8080`; the public `https://` address of the hub works too if the server can reach its own public address. Plain `http` is accepted only for a host name without dots (a container) or `127.0.0.1`.
+- Create the token on the server: `docker exec report-hub-api-1 python -m reporthub token create englishbot --label englishbot-bot`. It is printed once; put it only into `.env`.
+- Apply with `docker compose up -d app` from `/opt/dockge/stacks/englishbot` (a plain restart does not re-read `.env`).
+- Check the way to the hub: `docker compose exec app python -c "import urllib.request as u; print(u.urlopen('http://report-hub-app:8080/health', timeout=5).read())"`, then send one message with a screenshot from `/feedback`.
+
 ## Optional heroine artist
 
 The `heroine-artist` service in `docker-compose.yml` draws word pictures with the Codex CLI on the owner's ChatGPT subscription. It is isolated on purpose: no `.env`, no database, uid 1000, only on the internal `egress-englishbot-artist` network of infra-vps (egress profile `englishbot-artist`) (not `edge`): it reaches the internet only through `egress-proxy:3128` with the OpenAI domain allowlist (`HTTPS_PROXY`), so text in a scene idea cannot make Codex send its login elsewhere. Deploy needs the `egress-englishbot-artist` network to exist (infra-vps creates it from its egress profile). It mounts only:

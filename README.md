@@ -19,6 +19,19 @@ It was also a rewrite experiment. A large part of the restructuring was done wit
 - Dictionary editing in a Telegram Mini App web editor (with an older in-chat editor as fallback)
 - Turning forwarded tutor homework into a reviewed word list and homework, with an optional free OpenRouter model drafting it
 - Optional pronunciation playback through an external TTS service
+- Optional messages to the developer with screenshots through `/feedback`
+
+## Writing to the developer
+
+`/feedback` lets anyone in the family report a problem or an idea, in words, with up to 5 pictures, or both. The bot is used by a child, so:
+
+- the bot first shows exactly what will be sent, and nothing leaves the bot until "Send" is pressed;
+- it warns that the developer will see the pictures and asks to check them for anything personal;
+- the report holds only that text, those pictures, the bot version, and the time. The bot adds no names, Telegram ids, words, answers, or logs;
+- pictures are re-encoded first, which removes photo metadata such as coordinates;
+- if the server is busy or unreachable, the message is kept and can be sent again; if the server refuses a picture, the text goes without it and the bot says so.
+
+Messages go to [Report Hub](https://github.com/IavnFGV/report-hub). Without its address and token the command is off and absent from the menu.
 
 ## Architecture
 
@@ -38,6 +51,7 @@ flowchart TD
     B --> AS[Local assets]
     B -. optional .-> TTS[External TTS service]
     B -. optional .-> OR[OpenRouter free models]
+    B -. optional .-> RH[Report Hub]
     INFRA[infra-vps / VPS infrastructure] --> B
 ```
 
@@ -84,6 +98,7 @@ Optional local configuration in `.env` includes:
 - `ENGLISHBOT_TTS_BASE_URL` if you want TTS enabled
 - `ENGLISHBOT_MINI_APP_URL` for the learner Mini App and the dictionary web editor
 - `ENGLISHBOT_OPENROUTER_API_KEY` for AI drafting of forwarded homework
+- `ENGLISHBOT_REPORT_HUB_URL` and `ENGLISHBOT_REPORT_HUB_TOKEN` (both) for `/feedback`
 
 ## Lessons learned
 
