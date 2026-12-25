@@ -1354,6 +1354,18 @@ def init_db() -> None:
         _ensure_homework_task_schema(connection)
         _ensure_learning_item_type_schema(connection)
         _ensure_heroine_picture_schema(connection)
+        # One unsent /feedback message per person; deleted once it is sent or cancelled.
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS feedback_drafts (
+                telegram_user_id INTEGER PRIMARY KEY,
+                revision TEXT NOT NULL,
+                changed_utc TEXT NOT NULL,
+                control_message_id INTEGER,
+                entries_json TEXT NOT NULL DEFAULT '[]'
+            )
+            """
+        )
         connection.execute("DROP TABLE IF EXISTS assignment_items")
         connection.execute("DROP TABLE IF EXISTS assignments")
         connection.execute("DROP TABLE IF EXISTS messages")

@@ -116,3 +116,38 @@ def get_heroine_dir() -> Path | None:
     """Folder shared with the optional heroine artist container; unset disables the feature."""
     value = (os.getenv("ENGLISHBOT_HEROINE_DIR") or "").strip()
     return Path(value) if value else None
+
+
+def get_report_hub_url() -> str | None:
+    """Base address of Report Hub: https, or plain http only for a container on the same Docker network."""
+    value = (os.getenv("ENGLISHBOT_REPORT_HUB_URL") or "").strip().rstrip("/")
+    if not value:
+        return None
+    try:
+        parsed = urlsplit(value)
+        host = parsed.hostname or ""
+        internal = "." not in host or host == "127.0.0.1"
+        valid = (
+            bool(host)
+            and parsed.username is None
+            and not parsed.path
+            and not parsed.query
+            and not parsed.fragment
+            and (parsed.scheme == "https" or (parsed.scheme == "http" and internal))
+        )
+    except ValueError:
+        valid = False
+    if not valid:
+        logging.getLogger(__name__).warning("Report Hub URL is invalid; /feedback stays off")
+        return None
+    return value
+
+
+def get_report_hub_token() -> str | None:
+    value = (os.getenv("ENGLISHBOT_REPORT_HUB_TOKEN") or "").strip()
+    if not value:
+        return None
+    if not (value.isascii() and value.isprintable() and " " not in value):
+        logging.getLogger(__name__).warning("Report Hub token has invalid characters; /feedback stays off")
+        return None
+    return value
