@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from aiogram.types import BotCommand
 
+from .feedback import is_feedback_configured
 from .i18n import DEFAULT_LANGUAGE_CODE, translate
 
 
@@ -101,6 +102,12 @@ TEACHER_CONTENT_COMMAND = CommandDefinition(
     scope="teacher",
     register_after_startup=True,
 )
+FEEDBACK_COMMAND = CommandDefinition(
+    name="feedback",
+    description_key="command.feedback",
+    scope="user",
+    register_after_startup=True,
+)
 ALL_COMMANDS = (
     START_COMMAND,
     HELP_COMMAND,
@@ -115,6 +122,7 @@ ALL_COMMANDS = (
     ADD_FAMILY_COMMAND,
     TOPICS_COMMAND,
     TEACHER_CONTENT_COMMAND,
+    FEEDBACK_COMMAND,
 )
 
 # The Telegram menu stays short; the other commands still work when typed.
@@ -128,6 +136,8 @@ MENU_COMMANDS = (
 
 
 def get_registered_commands() -> tuple[CommandDefinition, ...]:
+    if is_feedback_configured():
+        return (*MENU_COMMANDS, FEEDBACK_COMMAND)
     return MENU_COMMANDS
 
 

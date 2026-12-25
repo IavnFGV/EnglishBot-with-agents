@@ -14,7 +14,7 @@ Concise source of truth for what the repository does today. History lives in `CH
 - Deploy: GitHub Actions on `main` runs tests, then deploys over SSH (host fingerprint verified) to a Dockge stack; see `docs/deploy.md`. Dependabot PRs that pass tests auto-merge.
 
 ## Commands
-Defined in `englishbot/command_registry.py`. The Telegram menu shows five, with descriptions per interface language: `/learn`, `/homework`, `/topics`, `/teacher_content`, `/settings`. These also work when typed: `/start`, `/help`, `/version`, `/me`, `/cancel`, `/create_assignment` (old words-only assignment dialog), `/seed_demo` and `/add_family` (owner only).
+Defined in `englishbot/command_registry.py`. The Telegram menu shows five, with descriptions per interface language: `/learn`, `/homework`, `/topics`, `/teacher_content`, `/settings`, plus `/feedback` when Report Hub is configured. These also work when typed: `/start`, `/help`, `/version`, `/me`, `/cancel`, `/create_assignment` (old words-only assignment dialog), `/seed_demo` and `/add_family` (owner only).
 
 ## Family and access
 - Family-first model: `families`, `family_members`, family-owned `learning_items` and `topics`, personal `user_progress`, and family homework.
@@ -56,6 +56,11 @@ Defined in `englishbot/command_registry.py`. The Telegram menu shows five, with 
 - The editor's "🎨 Heroine pictures" screen: use, redraw with an edited scene, or skip. The button counts pictures being drawn and ready; a word's screen and the pictures screen poll every 8 s while one is drawn. Candidates are re-encoded JPEGs in `assets/images/heroine-candidates/`; approving makes one the word's picture.
 - A 60-second loop in the bot enqueues, collects results, notifies the requester (or the owner) and alerts the owner once when Codex needs `codex login --device-auth`.
 
+## Feedback (optional)
+- `/feedback` (`feedback_handlers.py`, `feedback.py`) sends text and up to 5 pictures to Report Hub; it needs `ENGLISHBOT_REPORT_HUB_URL` and `ENGLISHBOT_REPORT_HUB_TOKEN`, family members only.
+- One screen shows exactly what will be sent; a button carries the draft revision, so it never sends something newer than what was shown. The report has no names, Telegram ids, or learning data.
+- The unsent draft is a row in `feedback_drafts` (text and Telegram file ids), deleted once sent or cancelled. Any other command or button leaves the writing mode, so typed answers reach the training again; `/feedback` reopens the draft.
+
 ## Media
 - `assets` plus `learning_item_assets` hold media metadata; local files are the runtime truth, and `source_url` is only traceability.
 - Telegram `file_id`s are cached separately in `telegram_asset_file_cache` (photos and synthesized voice).
@@ -72,7 +77,7 @@ Defined in `englishbot/command_registry.py`. The Telegram menu shows five, with 
 - Training sessions and assignments snapshot their content; later edits do not rewrite in-flight learner state.
 - Business logic lives in domain modules; Telegram glue lives in `*_handlers.py` and `*_dialog.py`.
 - Bot-facing text goes through `i18n.py` (`en`, `ru`, `uk`, `bg`); commands go through `command_registry.py`.
-- AI, TTS, and the Mini App are optional and must not block core flows.
+- AI, TTS, feedback, and the Mini App are optional and must not block core flows.
 
 ## Known limitations
 - No webhook runtime and no deep-link navigation.

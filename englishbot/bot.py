@@ -20,6 +20,7 @@ from .command_registry import (
 from .config import get_owner_telegram_user_id
 from .db import count_text_interactions, get_user, save_user
 from .families import ensure_user_family, get_user_family
+from .feedback import is_feedback_configured
 from .homework_dialog import homework_dialog
 from .i18n import DEFAULT_LANGUAGE_CODE, SUPPORTED_LANGUAGE_CODES, translate_for_user
 from .learner_training_dialog import learner_training_dialog
@@ -29,6 +30,7 @@ from .teacher_content_dialog import teacher_content_dialog
 from .telegram_media_storage import telegram_media_id_storage
 from .user_profiles import get_user_role
 from . import cancel_handlers  # noqa: F401
+from . import feedback_handlers  # noqa: F401
 from . import homework_handlers  # noqa: F401
 from . import homework_import_handlers  # noqa: F401  # before training: forwarded text must not reach answer handlers
 from . import owner_handlers  # noqa: F401
@@ -87,6 +89,10 @@ def _extract_callback_context(event: ErrorEvent) -> tuple[int | None, int | None
     return user_id, chat_id, bot
 
 
+def _feedback_line(user_id: int) -> str:
+    return "\n" + translate_for_user(user_id, "bot.menu.feedback") if is_feedback_configured() else ""
+
+
 async def _notify_unknown_intent_user(event: ErrorEvent) -> None:
     user_id, chat_id, bot = _extract_callback_context(event)
     if user_id is None or chat_id is None or bot is None:
@@ -130,6 +136,7 @@ async def start_command(message: Message) -> None:
                 else ""
             ),
         )
+        + _feedback_line(message.from_user.id)
     )
 
 
@@ -143,6 +150,7 @@ async def help_command(message: Message) -> None:
             message.from_user.id,
             "bot.help.owner" if _is_owner_user(message.from_user.id) else "bot.help",
         )
+        + _feedback_line(message.from_user.id)
     )
 
 

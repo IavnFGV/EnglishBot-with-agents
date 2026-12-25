@@ -40,6 +40,7 @@ def test_command_registry_contains_all_canonical_commands() -> None:
         "add_family",
         "topics",
         "teacher_content",
+        "feedback",
     ]
     assert len({command.name for command in ALL_COMMANDS}) == len(ALL_COMMANDS)
 
