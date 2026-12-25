@@ -35,7 +35,7 @@ from .feedback import (
     set_draft_control_message,
 )
 from .i18n import translate_for_user
-from .runtime import dispatcher, router
+from .runtime import dispatcher, priority_router
 
 
 logger = logging.getLogger(__name__)
@@ -134,7 +134,7 @@ async def _show_draft(bot: Bot, user_id: int, notices: set[str] | None = None) -
     set_draft_control_message(user_id, control.message_id)
 
 
-@router.message(Command(FEEDBACK_COMMAND.name), F.chat.type == "private", lambda _: is_feedback_configured())
+@priority_router.message(Command(FEEDBACK_COMMAND.name), F.chat.type == "private", lambda _: is_feedback_configured())
 async def feedback_command(message: Message) -> None:
     if message.from_user is None:
         return
@@ -189,7 +189,7 @@ async def _read_message(message: Message) -> tuple[str | None, str | None, str |
     return (text, picture.file_id, None) if usable else (text, None, NOTICE_BAD_PICTURE)
 
 
-@router.message(is_feedback_message)
+@priority_router.message(is_feedback_message)
 async def collect_feedback(message: Message) -> None:
     _spawn(_collect(message, _sessions[message.from_user.id]))
 
@@ -216,7 +216,7 @@ async def _collect(message: Message, session: _Session) -> None:
         await _show_draft(message.bot, user_id, notices)
 
 
-@router.callback_query(F.data.startswith(CALLBACK_PREFIX))
+@priority_router.callback_query(F.data.startswith(CALLBACK_PREFIX))
 async def handle_feedback_callback(callback: CallbackQuery) -> None:
     await callback.answer()
     _spawn(_handle_button(callback))
